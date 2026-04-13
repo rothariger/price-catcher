@@ -1,0 +1,60 @@
+services:
+
+  # -------------------------------------------------------
+  # Backend Django — Gunicorn
+  # -------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+    volumes:
+      - staticfiles:/app/staticfiles
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # Worker Django-Q — misma imagen, distinto comando
+  # -------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    command: ["python", "manage.py", "qcluster"]
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  # -------------------------------------------------------
+  # Frontend Vue — nginx sirviendo el build estático
+  # -------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # Nginx — reverse proxy público
+  # -------------------------------------------------------
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - staticfiles:/staticfiles:ro
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  staticfiles:

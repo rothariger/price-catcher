@@ -1,0 +1,47 @@
+# Override para desarrollo local
+# Uso: docker compose up   (se aplica automáticamente)
+#
+# Diferencias respecto a producción:
+#   - backend: runserver con hot reload, código montado en volumen
+#   - worker:  igual pero con código montado
+#   - frontend: Vite dev server (npm run dev) con hot reload
+#   - nginx:   deshabilitado — se accede directamente a cada servicio
+#   - puertos expuestos directamente para facilitar el debug
+
+services:
+
+  backend:
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      DEBUG: "True"
+    volumes:
+      - .:/app                          # hot reload del código
+      - staticfiles:/app/staticfiles
+    ports:
+      - "8000:8000"
+
+  worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      DEBUG: "True"
+    volumes:
+      - .:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev        # imagen ligera solo con Node
+      target: dev
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules               # anónimo para no pisar node_modules local
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+
+  nginx:
+    profiles:
+      - disabled                        # no levantar nginx en dev
